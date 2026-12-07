@@ -40,6 +40,11 @@
                             <div class="text-warning">@if($p->rating_avg)<i class="bi bi-star-fill"></i> {{ number_format($p->rating_avg, 1) }}/5 @else <span class="text-secondary">No ratings yet</span> @endif</div>
                             <div class="d-flex gap-1 justify-content-end mt-1">
                                 <button type="button" class="btn btn-sm btn-light" data-bs-toggle="collapse" data-bs-target="#edit{{ $p->id }}">Edit</button>
+                                @if($p->user_id && ($isAdmin || (int) $p->created_by === (int) auth()->id()))
+                                    <form method="POST" action="{{ route('service-providers.resend-credentials', $p) }}"
+                                          onsubmit="return confirm('Reset the login of this provider and email new details to {{ $p->user?->email ?? $p->email }}? Their current password will stop working.');">@csrf
+                                        <button class="btn btn-sm btn-light" title="Reset &amp; resend login details"><i class="bi bi-key"></i> Resend login</button></form>
+                                @endif
                                 @if($isAdmin)
                                     <form method="POST" action="{{ route('service-providers.verify', $p) }}">@csrf
                                         <input type="hidden" name="action" value="{{ $p->isVerified() ? 'unverify' : 'verify' }}">

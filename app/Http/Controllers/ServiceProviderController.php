@@ -7,6 +7,7 @@ use App\Support\Phone;
 use App\Models\ServiceProvider;
 use App\Models\User;
 use App\Services\PropertyAudience;
+use App\Support\CredentialReset;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Password;
@@ -29,6 +30,7 @@ class ServiceProviderController extends Controller
         $this->authorizeStaff($request);
 
         $providers = ServiceProvider::query()
+            ->with('user:id,email')
             ->withCount([
                 'jobs as open_jobs_count' => fn ($q) => $q->whereNotIn('status', ['resolved', 'closed', 'rejected']),
                 'jobs as done_jobs_count' => fn ($q) => $q->whereIn('status', ['resolved', 'closed']),
@@ -82,6 +84,7 @@ class ServiceProviderController extends Controller
             'suspend' => ['status' => 'suspended'],
             'activate' => ['status' => 'active'],
         });
+        app(\App\Services\Notifier::class)->providerStatusChanged($serviceProvider->loadMissing('user'), $action);
 
         return back()->with('success', 'Provider ' . $action . ($action === 'verify' ? 'd' : ($action === 'suspend' ? 'ed' : 'd')) . '.');
     }
@@ -116,6 +119,35 @@ class ServiceProviderController extends Controller
         });
 
         return redirect()->route('service-providers.index')->with('success', "{$name} was deleted.");
+    }
+
+    /**
+     * Reset a provider's technician login and email new details. Admins, or
+     * the staff member who added the provider.
+     */
+    public function resendCredentials(Request $request, ServiceProvider $serviceProvider)
+    {
+        $actor = $request->user();
+        $this->authorizeStaff($request);
+        abort_unless($actor->isAdmin() || (int) $serviceProvider->created_by === (int) $actor->id, 403);
+
+        $login = $serviceProvider->user;
+        if (! $login) {
+            return back()->with('error', "{$serviceProvider->company_name} has no login account.");
+        }
+        // Outside admin, only a plain technician login may be reset from here.
+        abort_unless($actor->isAdmin() || $login->role === 'technician', 403);
+
+        ['emailed' => $emailed] = CredentialReset::resetAndSend(
+            $login,
+            $serviceProvider->contact_name ?: $serviceProvider->company_name,
+            showOnEmailFailure: true,
+        );
+
+        return $emailed
+            ? back()->with('success', "New login details were emailed to {$login->email}.")
+            : back()->with('error', 'The password was reset, but the email could not be sent. '
+                . 'Share the login details below with the provider directly.');
     }
 
     private function createLogin(ServiceProvider $provider): void

@@ -53,6 +53,12 @@ class AppServiceProvider extends ServiceProvider
             \App\Models\TenantApplication::class,
             \App\Models\Lease::class,
             \App\Models\Unit::class,
+            \App\Models\Property::class,
+            \App\Models\PropertyManagerAssignment::class,
+            \App\Models\PropertyUserRole::class,
+            \App\Models\LeaveRequest::class,
+            \App\Models\PayrollRun::class,
+            \App\Models\AgentCommission::class,
         ] as $model) {
             $model::observe(\App\Observers\NotificationObserver::class);
         }

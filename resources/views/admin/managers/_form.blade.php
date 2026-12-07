@@ -358,14 +358,6 @@
 
 <div class="manager-form">
 
-    @if(session('error'))
-        <div class="mf-error-summary" role="alert">
-            <div class="d-flex align-items-center gap-2 fw-bold">
-                <i class="bi bi-exclamation-triangle-fill"></i>
-                {{ session('error') }}
-            </div>
-        </div>
-    @endif
 
     @if($errors->any())
         <div class="mf-error-summary" role="alert">

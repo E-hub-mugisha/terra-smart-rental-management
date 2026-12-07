@@ -16,9 +16,6 @@
         </a>
     </div>
 
-    @if (session('success'))
-        <div class="alert alert-success">{{ session('success') }}</div>
-    @endif
 
     <div class="row g-3 mb-4">
         @foreach ([

@@ -485,6 +485,174 @@ class Notifier
         }
     }
 
+    /* =====================================================================
+     |  Accounts & security
+     * ===================================================================== */
+
+    /** In-app security notice; the new details themselves went out by email. */
+    public function credentialsReset(User $user): void
+    {
+        $this->toPerson($user, new TerraAlert('account',
+            'Your password was reset',
+            'An administrator or your property manager reset your login details and emailed you a new password. '
+                . 'If you did not expect this, contact the Terra team.',
+            Route::has('account.security') ? route('account.security') : null,
+            ['icon' => 'bi-shield-lock', 'tone' => 'warning', 'mail' => false, 'action' => 'Review security']));
+    }
+
+    public function roleChanged(User $user, ?string $from): void
+    {
+        $label = fn (?string $role) => \App\Support\CredentialReset::ROLE_LABELS[$role] ?? str_replace('_', ' ', (string) $role);
+
+        $this->toPerson($user, new TerraAlert('account',
+            'Your account role was updated',
+            'Your Terra account changed from ' . $label($from) . ' to ' . $label($user->role) . '. Some menus and pages may look different.',
+            Route::has('dashboard') ? route('dashboard') : null,
+            ['icon' => 'bi-person-gear', 'tone' => 'info', 'action' => 'Open dashboard']));
+    }
+
+    /* =====================================================================
+     |  Properties & assignments
+     * ===================================================================== */
+
+    /** An owner hears when someone else adds a property to their portfolio. */
+    public function propertyAdded(\App\Models\Property $property): void
+    {
+        $owner = $property->owner?->user;
+        if (! $owner || $owner->id === $property->created_by) {
+            return;
+        }
+
+        $this->toPerson($owner, new TerraAlert('property',
+            'New property added to your portfolio',
+            $property->name . ' was added to your portfolio on Terra.',
+            $this->propertyUrl($owner, $property),
+            ['icon' => 'bi-buildings', 'tone' => 'success', 'action' => 'View property']));
+    }
+
+    public function managerAssigned(\App\Models\PropertyManagerAssignment $assignment): void
+    {
+        if (($assignment->status ?? 'active') !== 'active') {
+            return;
+        }
+        $assignment->loadMissing(['property.owner.user', 'manager.user']);
+        $property = $assignment->property;
+        $manager = $assignment->manager?->user;
+        if (! $property) {
+            return;
+        }
+
+        $this->toPerson($manager, new TerraAlert('assignment',
+            'You were assigned to ' . $property->name,
+            'You are now a property manager for ' . $property->name . '. Its units, tenants and requests appear in your portal.',
+            $this->propertyUrl($manager, $property),
+            ['icon' => 'bi-person-badge', 'tone' => 'success', 'action' => 'View property']));
+
+        $this->toPerson($property->owner?->user, new TerraAlert('assignment',
+            'Manager assigned to ' . $property->name,
+            ($manager?->name ?? 'A property manager') . ' now manages ' . $property->name . '.',
+            $this->propertyUrl($property->owner?->user, $property),
+            ['icon' => 'bi-person-badge', 'tone' => 'info', 'mail' => false]));
+    }
+
+    public function propertyRoleAssigned(\App\Models\PropertyUserRole $role): void
+    {
+        $role->loadMissing(['property', 'user']);
+        $what = $role->role === 'agent' ? 'agent' : 'accountant';
+        $rate = $role->role === 'agent' && $role->commission_rate ? ' Your commission rate is ' . rtrim(rtrim((string) $role->commission_rate, '0'), '.') . '%.' : '';
+
+        $this->toPerson($role->user, new TerraAlert('assignment',
+            'You were assigned to ' . ($role->property?->name ?? 'a property'),
+            'You are now the ' . $what . ' for ' . ($role->property?->name ?? 'a property') . '.' . $rate,
+            Route::has('dashboard') ? route('dashboard') : null,
+            ['icon' => 'bi-person-badge', 'tone' => 'success', 'action' => 'Open dashboard']));
+    }
+
+    /** $action: verify | unverify | suspend | activate */
+    public function providerStatusChanged(\App\Models\ServiceProvider $provider, string $action): void
+    {
+        [$title, $message, $tone] = match ($action) {
+            'verify' => ['Your business is now verified', $provider->company_name . ' is verified on Terra. Property managers will see the verified badge on your profile.', 'success'],
+            'unverify' => ['Verification removed', 'The verified badge was removed from ' . $provider->company_name . '. Contact the Terra team for details.', 'warning'],
+            'suspend' => ['Your provider account is suspended', $provider->company_name . ' will not receive new jobs while suspended. Contact the Terra team for details.', 'danger'],
+            'activate' => ['Your provider account is active again', $provider->company_name . ' can receive new jobs again.', 'success'],
+            default => [null, null, null],
+        };
+        if (! $title) {
+            return;
+        }
+
+        $this->toPerson($provider->user, new TerraAlert('provider', $title, $message,
+            Route::has('dashboard') ? route('dashboard') : null,
+            ['icon' => 'bi-tools', 'tone' => $tone]));
+    }
+
+    /* =====================================================================
+     |  HR, payroll & commissions
+     * ===================================================================== */
+
+    public function leaveEvent(\App\Models\LeaveRequest $leave): void
+    {
+        $leave->loadMissing('employee.user');
+        $user = $leave->employee?->user;
+        $type = strtolower(\App\Models\LeaveRequest::TYPES[$leave->type] ?? $leave->type) ;
+        $period = $leave->start_date?->format('d M') . ' – ' . $leave->end_date?->format('d M Y');
+        $days = rtrim(rtrim(number_format((float) $leave->days, 1), '0'), '.') . ' working ' . \Illuminate\Support\Str::plural('day', (int) ceil((float) $leave->days));
+
+        [$title, $tone] = match ($leave->status) {
+            'pending' => ['Leave request recorded', 'info'],
+            'approved' => ['Your leave was approved', 'success'],
+            'rejected' => ['Your leave was not approved', 'danger'],
+            'cancelled' => ['Your leave was cancelled', 'warning'],
+            default => [null, null],
+        };
+        if (! $title) {
+            return;
+        }
+
+        $message = ucfirst($type) . ', ' . $period . ' (' . $days . ').'
+            . ($leave->status === 'pending' ? ' It is waiting for approval.' : '')
+            . ($leave->decision_note ? ' Note: ' . $leave->decision_note : '');
+
+        $this->toPerson($user, new TerraAlert('hr', $title, $message, null, ['icon' => 'bi-calendar2-check', 'tone' => $tone]));
+    }
+
+    public function payrollPaid(\App\Models\PayrollRun $run): void
+    {
+        $run->loadMissing('payslips.employee.user');
+
+        foreach ($run->payslips as $payslip) {
+            $user = $payslip->employee?->user;
+            $this->toPerson($user, new TerraAlert('payroll',
+                'Salary paid for ' . $run->period_label,
+                'Your net pay of ' . $this->money($payslip->net_pay, $run->currency) . ' for ' . $run->period_label . ' has been paid. Your payslip is ready.',
+                Route::has('hr.payslips.show') ? route('hr.payslips.show', $payslip) : null,
+                ['icon' => 'bi-wallet2', 'tone' => 'success', 'action' => 'View payslip']));
+        }
+    }
+
+    public function commissionEvent(\App\Models\AgentCommission $commission): void
+    {
+        $commission->loadMissing(['agent', 'property']);
+        $amount = $this->money($commission->amount, $commission->currency);
+        $where = $commission->property?->name ? ' at ' . $commission->property->name : '';
+
+        [$title, $message, $tone] = match ($commission->status) {
+            'pending' => ['New commission recorded', 'A commission of ' . $amount . $where . ' was recorded for you and is awaiting approval.', 'info'],
+            'approved' => ['Commission approved', 'Your commission of ' . $amount . $where . ' was approved.', 'success'],
+            'paid' => ['Commission paid', 'Your commission of ' . $amount . $where . ' was paid' . ($commission->payment_reference ? ' (ref. ' . $commission->payment_reference . ')' : '') . '.', 'success'],
+            'cancelled' => ['Commission cancelled', 'The commission of ' . $amount . $where . ' was cancelled.', 'warning'],
+            default => [null, null, null],
+        };
+        if (! $title) {
+            return;
+        }
+
+        $this->toPerson($commission->agent, new TerraAlert('commission', $title, $message,
+            Route::has('agent.commissions.index') ? route('agent.commissions.index') : null,
+            ['icon' => 'bi-percent', 'tone' => $tone, 'action' => 'View commissions']));
+    }
+
     /** Send one alert to one user, never breaking the caller. */
     public function toUser(?User $user, TerraAlert $alert): void
     {
@@ -507,6 +675,24 @@ class Notifier
         $callback();
 
         return true;
+    }
+
+    /** Like toUser, but never tells people about something they just did themselves. */
+    private function toPerson(?User $user, TerraAlert $alert): void
+    {
+        if ($user && $user->id !== auth()->id()) {
+            $this->toUser($user, $alert);
+        }
+    }
+
+    private function propertyUrl(?User $user, \App\Models\Property $property): ?string
+    {
+        if (! $user) {
+            return null;
+        }
+        $name = $user->isAdmin() ? 'admin.properties.show' : 'property-manager.properties.show';
+
+        return Route::has($name) ? route($name, $property) : null;
     }
 
     private function toTenant(?Tenant $tenant, callable $make): void

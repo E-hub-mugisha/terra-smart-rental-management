@@ -23,7 +23,27 @@ class NotificationObserver implements ShouldHandleEventsAfterCommit
     {
     }
 
+    /** A failed notification must never break the action that triggered it. */
     public function created(Model $model): void
+    {
+        $this->guard(fn () => $this->handleCreated($model));
+    }
+
+    public function updated(Model $model): void
+    {
+        $this->guard(fn () => $this->handleUpdated($model));
+    }
+
+    private function guard(callable $callback): void
+    {
+        try {
+            $callback();
+        } catch (\Throwable $e) {
+            report($e);
+        }
+    }
+
+    private function handleCreated(Model $model): void
     {
         match (true) {
             $model instanceof RentPayment => $model->status === 'confirmed' && $this->notifier->paymentConfirmed($model),
@@ -31,11 +51,16 @@ class NotificationObserver implements ShouldHandleEventsAfterCommit
             $model instanceof MaintenanceRequest => $this->notifier->maintenanceSubmitted($model),
             $model instanceof TenantApplication => $this->notifier->applicationReceived($model),
             $model instanceof Lease => $this->leaseStatus($model),
+            $model instanceof \App\Models\Property => $this->notifier->propertyAdded($model),
+            $model instanceof \App\Models\PropertyManagerAssignment => $this->notifier->managerAssigned($model),
+            $model instanceof \App\Models\PropertyUserRole => $this->notifier->propertyRoleAssigned($model),
+            $model instanceof \App\Models\LeaveRequest => $this->notifier->leaveEvent($model),
+            $model instanceof \App\Models\AgentCommission => $this->notifier->commissionEvent($model->refresh()),
             default => null,
         };
     }
 
-    public function updated(Model $model): void
+    private function handleUpdated(Model $model): void
     {
         if (! $model->wasChanged('status')) {
             return;
@@ -50,6 +75,10 @@ class NotificationObserver implements ShouldHandleEventsAfterCommit
             $model instanceof TenantApplication => in_array($to, ['approved', 'rejected'], true) && $this->notifier->applicationDecided($model),
             $model instanceof Lease => $this->leaseStatus($model),
             $model instanceof Unit => $to === 'available' && in_array($from, ['occupied', 'reserved'], true) && $this->notifier->unitVacant($model),
+            $model instanceof \App\Models\PropertyManagerAssignment => $to === 'active' && $this->notifier->managerAssigned($model),
+            $model instanceof \App\Models\LeaveRequest => $this->notifier->leaveEvent($model),
+            $model instanceof \App\Models\PayrollRun => $to === 'paid' && $this->notifier->payrollPaid($model),
+            $model instanceof \App\Models\AgentCommission => $this->notifier->commissionEvent($model),
             default => null,
         };
     }

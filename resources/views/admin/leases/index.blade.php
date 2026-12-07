@@ -165,14 +165,6 @@
         </div>
     </div>
 
-    @if(session('success'))
-        <div class="alert alert-dismissible fade show p-0 border-0 bg-transparent mb-0" role="status">
-            <div class="ls-alert is-ok w-100">
-                <i class="bi bi-check-circle-fill"></i><span>{{ session('success') }}</span>
-                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Dismiss"></button>
-            </div>
-        </div>
-    @endif
 
     @if($errors->any())
         <div class="alert alert-dismissible fade show p-0 border-0 bg-transparent mb-0" role="alert">

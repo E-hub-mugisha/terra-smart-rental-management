@@ -25,13 +25,6 @@
     </div>
 
     {{-- Flash messages --}}
-    @if(session('success'))
-        <div class="alert tn-alert tn-alert-success alert-dismissible fade show" role="alert">
-            <i class="bi bi-check-circle-fill"></i>
-            <div>{{ session('success') }}</div>
-            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-        </div>
-    @endif
 
     @if(session('generated_password'))
         <div class="tn-cred" role="alert">

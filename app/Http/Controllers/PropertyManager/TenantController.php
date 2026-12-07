@@ -10,6 +10,7 @@ use App\Models\Property;
 use App\Models\PropertyManager;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Support\CredentialReset;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -301,6 +302,27 @@ class TenantController extends Controller
         }
     }
 
+
+    /**
+     * Reset the tenant's password and email new login details. The manager or
+     * owner sees the password only when the email could not be sent.
+     */
+    public function resendCredentials(Tenant $tenant)
+    {
+        $tenant = $this->scopedTenant($tenant);
+        $tenant->load('user');
+
+        if (! $tenant->user) {
+            return back()->with('error', 'This tenant has no linked login account.');
+        }
+
+        ['emailed' => $emailed] = CredentialReset::resetAndSend($tenant->user, $tenant->full_name, showOnEmailFailure: true);
+
+        return $emailed
+            ? back()->with('success', "New login details were emailed to {$tenant->user->email}.")
+            : back()->with('error', 'The password was reset, but the email could not be sent. '
+                . 'Share the login details below with the tenant directly.');
+    }
 
     /**
      * Display tenant details.

@@ -338,12 +338,6 @@
             </div>
 
             <div class="owner-create-card-body">
-                @if (session('error'))
-                    <div class="alert alert-danger d-flex align-items-start gap-2 mb-4" role="alert">
-                        <i class="bi bi-exclamation-circle mt-1"></i>
-                        <div>{{ session('error') }}</div>
-                    </div>
-                @endif
 
                 @if ($errors->any())
                     <div class="alert alert-danger d-flex align-items-start gap-2 mb-4"

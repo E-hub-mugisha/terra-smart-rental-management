@@ -16,7 +16,9 @@ class NotificationController extends Controller
         'application' => ['Applications', ['application', 'vacancy']],
         'document' => ['Documents', ['document']],
         'message' => ['Messages & calls', ['message', 'announcement', 'call']],
-        'subscription' => ['Subscription & accounts', ['subscription', 'registration']],
+        'subscription' => ['Subscription & accounts', ['subscription', 'registration', 'account']],
+        'property' => ['Properties & assignments', ['property', 'assignment', 'provider']],
+        'hr' => ['HR & commissions', ['hr', 'payroll', 'commission']],
     ];
 
     public function index(Request $request)
@@ -76,6 +78,42 @@ class NotificationController extends Controller
         $request->user()->notifications()->whereKey($id)->delete();
 
         return back();
+    }
+
+    /**
+     * Live feed for the header bell: the unread count, plus any notifications
+     * created after `since` so the page can pop them up as toasts.
+     */
+    public function feed(Request $request)
+    {
+        $user = $request->user();
+        $since = null;
+        try {
+            $since = $request->filled('since') ? \Illuminate\Support\Carbon::parse($request->query('since')) : null;
+        } catch (\Throwable) {
+            $since = null;
+        }
+
+        $fresh = $since
+            ? $user->unreadNotifications()->where('created_at', '>', $since)->latest()->limit(5)->get()
+            : collect();
+
+        // Alerts are stored in English; show them in the reader's language.
+        $translator = new \App\Support\Translation\Translator(app()->getLocale());
+
+        return response()->json([
+            'now' => now()->toIso8601String(),
+            'unread' => $user->unreadNotifications()->count(),
+            'items' => $fresh->reverse()->values()->map(fn ($n) => [
+                'id' => $n->id,
+                'title' => $translator->text($n->data['title'] ?? 'Notification'),
+                'message' => $translator->text($n->data['message'] ?? ''),
+                'icon' => self::iconFor((array) $n->data),
+                'tone' => $n->data['tone'] ?? 'info',
+                'url' => route('notifications.open', $n->id),
+                'time' => $n->created_at?->diffForHumans(),
+            ]),
+        ])->header('Cache-Control', 'no-store');
     }
 
     public function updatePreferences(Request $request)

@@ -16,7 +16,7 @@ class User extends Authenticatable
     /** @use HasFactory<UserFactory> */
     use HasApiTokens, HasFactory, Notifiable;
 
-    public const LOCALES = ['en' => 'English', 'rw' => 'Kinyarwanda', 'fr' => 'Français'];
+    public const LOCALES = ['en' => 'English', 'rw' => 'Kinyarwanda'];
 
     /**
      * The attributes that are mass assignable.

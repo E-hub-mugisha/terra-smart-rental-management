@@ -33,6 +33,13 @@
         <div class="d-flex flex-wrap gap-2">
             @if($employee->phone)<a href="tel:{{ $employee->phone }}" class="sx-btn sx-btn-outline"><i class="bi bi-telephone"></i> Call</a>@endif
             <a href="{{ route('hr.employees.edit', $employee) }}" class="sx-btn sx-btn-outline"><i class="bi bi-pencil"></i> Edit</a>
+            @if($employee->user && ! auth()->user()->is($employee->user))
+                <form method="POST" action="{{ route('hr.employees.resend-credentials', $employee) }}" class="m-0"
+                      onsubmit="return confirm('Reset the password of this employee and email new login details to {{ $employee->user->email }}? Their current password will stop working.');">
+                    @csrf
+                    <button class="sx-btn sx-btn-outline"><i class="bi bi-key"></i> Reset &amp; resend login</button>
+                </form>
+            @endif
             <form method="POST" action="{{ route('hr.employees.destroy', $employee) }}" class="m-0"
                   onsubmit="return confirm('Delete this employee? If they have been paid, their payslips are kept in the payroll history.');">
                 @csrf @method('DELETE')

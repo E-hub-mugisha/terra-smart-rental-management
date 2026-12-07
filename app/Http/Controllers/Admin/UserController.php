@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Support\CredentialReset;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -114,7 +115,12 @@ class UserController extends Controller
             $data['email_verified_at'] = null;
         }
 
+        $previousRole = $user->role;
         $user->update($data);
+
+        if ($previousRole !== $user->role) {
+            app(\App\Services\Notifier::class)->roleChanged($user, $previousRole);
+        }
 
         return redirect()
             ->route('admin.users.index')
@@ -145,9 +151,34 @@ class UserController extends Controller
             }
         }
 
+        $previousRole = $user->role;
         $user->update(['role' => $validated['role']]);
 
+        if ($previousRole !== $user->role) {
+            app(\App\Services\Notifier::class)->roleChanged($user, $previousRole);
+        }
+
         return back()->with('success', 'User role updated successfully.');
+    }
+
+    /**
+     * Reset any account's password (admin, staff, owner, manager, tenant, agent,
+     * technician...) and email the new login details.
+     */
+    public function resendCredentials(Request $request, User $user): RedirectResponse
+    {
+        if ($request->user()->is($user)) {
+            return back()->withErrors([
+                'user' => 'You cannot reset your own credentials here. Change your password from your profile.',
+            ]);
+        }
+
+        ['emailed' => $emailed] = CredentialReset::resetAndSend($user);
+
+        return $emailed
+            ? back()->with('success', "New login details were emailed to {$user->email}.")
+            : back()->with('error', 'The password was reset, but the email could not be sent. '
+                . 'Share the login details below with the person directly.');
     }
 
     public function destroy(Request $request, User $user): RedirectResponse

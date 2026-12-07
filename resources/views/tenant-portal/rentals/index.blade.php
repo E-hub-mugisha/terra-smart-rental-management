@@ -53,14 +53,6 @@
             </a>
         </header>
 
-        @if (session('success'))
-            <div class="rn-flash" role="status">
-                <i class="bi bi-check-circle-fill"></i>
-                <span>{{ session('success') }}</span>
-                <button type="button" class="rn-flash-x" data-bs-dismiss="alert" aria-label="Dismiss"
-                        onclick="this.closest('.rn-flash').remove()"><i class="bi bi-x-lg"></i></button>
-            </div>
-        @endif
 
         {{-- Summary strip --}}
         <dl class="rn-stats" aria-label="Rental summary">

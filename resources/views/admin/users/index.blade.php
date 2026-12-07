@@ -294,19 +294,7 @@
     </div>
 
     {{-- Alerts --}}
-    @if(session('success'))
-        <div class="alert alert-success alert-dismissible fade show border-0 shadow-sm" role="alert">
-            <i class="bi bi-check-circle-fill me-2"></i>{{ session('success') }}
-            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-        </div>
-    @endif
 
-    @if(session('error'))
-        <div class="alert alert-danger alert-dismissible fade show border-0 shadow-sm" role="alert">
-            <i class="bi bi-exclamation-circle-fill me-2"></i>{{ session('error') }}
-            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-        </div>
-    @endif
 
     @if($errors->any())
         <div class="alert alert-danger border-0 shadow-sm" role="alert">
@@ -552,6 +540,16 @@
                                                     </button>
                                                 </li>
 
+                                                <li>
+                                                    <button type="button" class="dropdown-item"
+                                                            data-bs-toggle="modal" data-bs-target="#resendCredentialsModal"
+                                                            data-user-name="{{ $user->name }}"
+                                                            data-user-email="{{ $user->email }}"
+                                                            data-resend-url="{{ route('admin.users.resend-credentials', $user) }}">
+                                                        <i class="bi bi-key"></i> Reset &amp; resend credentials
+                                                    </button>
+                                                </li>
+
                                                 <li><hr class="dropdown-divider"></li>
 
                                                 <li>
@@ -786,6 +784,35 @@
     </div>
 </div>
 
+{{-- RESET & RESEND CREDENTIALS MODAL --}}
+<div class="modal fade terra-users" id="resendCredentialsModal" tabindex="-1"
+     aria-labelledby="resendCredentialsModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <form method="POST" action="#" class="modal-content" id="resendCredentialsForm">
+            @csrf
+            <div class="modal-body text-center py-4">
+                <div class="mx-auto mb-3 d-flex align-items-center justify-content-center rounded-circle"
+                     style="width:60px;height:60px;background:#fff4ec;color:#D05208;font-size:1.5rem;">
+                    <i class="bi bi-key"></i>
+                </div>
+                <h5 class="fw-bold mb-2" id="resendCredentialsModalLabel" style="color:#19265d;">Reset &amp; resend credentials?</h5>
+                <p class="text-secondary mb-2">
+                    A new password will be generated for <strong id="resendUserName">this user</strong>
+                    and emailed to <strong id="resendUserEmail"></strong>.
+                </p>
+                <p class="small text-muted mb-0">
+                    Their current password stops working and they are signed out of every device.
+                    You will also see the new details once on the next page.
+                </p>
+            </div>
+            <div class="modal-footer justify-content-center">
+                <button type="button" class="btn btn-terra-outline" data-bs-dismiss="modal">Cancel</button>
+                <button type="submit" class="btn btn-terra"><i class="bi bi-envelope me-1"></i> Reset &amp; send</button>
+            </div>
+        </form>
+    </div>
+</div>
+
 {{-- DELETE USER MODAL --}}
 <div class="modal fade terra-users" id="deleteUserModal" tabindex="-1"
      aria-labelledby="deleteUserModalLabel" aria-hidden="true">
@@ -842,6 +869,12 @@ document.addEventListener('DOMContentLoaded', function () {
         document.getElementById('changeRoleForm').action = d.roleUrl;
         document.getElementById('changeRoleUserName').textContent = d.userName || 'this user';
         document.getElementById('changeRoleSelect').value = d.userRole || 'tenant';
+    });
+
+    fill('resendCredentialsModal', function (d) {
+        document.getElementById('resendCredentialsForm').action = d.resendUrl;
+        document.getElementById('resendUserName').textContent = d.userName || 'this user';
+        document.getElementById('resendUserEmail').textContent = d.userEmail || '';
     });
 
     fill('deleteUserModal', function (d) {

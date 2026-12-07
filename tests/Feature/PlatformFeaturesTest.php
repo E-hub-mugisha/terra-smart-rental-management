@@ -193,15 +193,15 @@ class PlatformFeaturesTest extends TestCase
         $this->assertSame('rw', $this->tenantUser->fresh()->locale);
         $this->actingAs($this->tenantUser->fresh())->get(route('notifications.index'))->assertOk()->assertSee('Ubutumwa')->assertSee('Imenyesha');
 
-        $this->actingAs($this->tenantUser->fresh())->post(route('locale.update'), ['locale' => 'fr']);
-        $this->actingAs($this->tenantUser->fresh())->get(route('notifications.index'))->assertSee('Se déconnecter');
-
+        // Only English and Kinyarwanda are offered.
+        $this->actingAs($this->tenantUser->fresh())->post(route('locale.update'), ['locale' => 'fr'])->assertSessionHasErrors('locale');
         $this->actingAs($this->tenantUser)->post(route('locale.update'), ['locale' => 'de'])->assertSessionHasErrors('locale');
+        $this->assertSame('rw', $this->tenantUser->fresh()->locale);
 
         // Guests: stored in the session; API: Accept-Language.
         auth()->logout();
-        $this->post(route('locale.update'), ['locale' => 'fr']);
-        $this->get(route('listings.index'))->assertSee('Créer un compte');
+        $this->post(route('locale.update'), ['locale' => 'rw']);
+        $this->get(route('listings.index'))->assertOk()->assertSee('Imitungo ikodeshwa')->assertSee('Fungura konti');
     }
 
     /* ------------------------- Maps & monitoring ------------------------- */

@@ -44,14 +44,6 @@
             </a>
         </header>
 
-        @if (session('success'))
-            <div class="ls-flash" role="status">
-                <i class="bi bi-check-circle-fill"></i>
-                <span>{{ session('success') }}</span>
-                <button type="button" class="ls-flash-x" data-bs-dismiss="alert" aria-label="Dismiss"
-                        onclick="this.closest('.ls-flash').remove()"><i class="bi bi-x-lg"></i></button>
-            </div>
-        @endif
 
         @if ($leases->count())
 

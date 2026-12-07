@@ -84,14 +84,6 @@
             <span class="ld-pill ld-pill--{{ $tone }}"><i></i>{{ $statusLabel }}</span>
         </header>
 
-        @if (session('success'))
-            <div class="ld-flash" role="status">
-                <i class="bi bi-check-circle-fill"></i>
-                <span>{{ session('success') }}</span>
-                <button type="button" class="ld-flash-x" data-bs-dismiss="alert" aria-label="Dismiss"
-                        onclick="this.closest('.ld-flash').remove()"><i class="bi bi-x-lg"></i></button>
-            </div>
-        @endif
 
         @if ($errors->any())
             <div class="ld-errors" role="alert">

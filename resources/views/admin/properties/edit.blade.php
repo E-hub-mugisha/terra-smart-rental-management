@@ -32,14 +32,6 @@
         </span>
     </div>
 
-    @if(session('error'))
-        <div class="alert alert-danger alert-dismissible fade show border-0 shadow-sm"
-             role="alert" style="border-radius:12px;">
-            {{ session('error') }}
-            <button type="button" class="btn-close" data-bs-dismiss="alert"
-                    aria-label="Close"></button>
-        </div>
-    @endif
 
     <form method="POST"
           action="{{ route('admin.properties.update', $property) }}"

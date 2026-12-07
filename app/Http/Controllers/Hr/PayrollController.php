@@ -140,7 +140,13 @@ class PayrollController extends Controller
     public function payslip(Request $request, Payslip $payslip): View
     {
         $payslip->load(['run.property', 'employee']);
-        $this->authorizeRun($request, $payslip->run);
+
+        // Employees with a login may open their own paid payslip (linked from the "salary paid" notification).
+        $ownPayslip = $payslip->employee?->user_id && (int) $payslip->employee->user_id === (int) $request->user()->id
+            && $payslip->run->status === 'paid';
+        if (! $ownPayslip) {
+            $this->authorizeRun($request, $payslip->run);
+        }
 
         return view('hr.payroll.payslip', ['payslip' => $payslip, 'run' => $payslip->run, 'employee' => $payslip->employee]);
     }

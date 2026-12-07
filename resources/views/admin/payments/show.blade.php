@@ -30,12 +30,6 @@
         <span class="ms-2"><x-purge-button type="payment" :id="$payment->id" what="this payment and its allocations" /></span>
     </div>
 
-    @if(session('success'))
-        <div class="alert alert-success alert-dismissible fade show">
-            {{ session('success') }}
-            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-        </div>
-    @endif
 
     @if(session('info'))
         <div class="alert alert-info">{{ session('info') }}</div>

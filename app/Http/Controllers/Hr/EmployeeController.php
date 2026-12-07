@@ -8,6 +8,7 @@ use App\Models\Employee;
 use App\Models\LeaveRequest;
 use App\Rules\InternationalPhone;
 use App\Services\Hr\HrAccess;
+use App\Support\CredentialReset;
 use App\Support\Phone;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -120,6 +121,38 @@ class EmployeeController extends Controller
             'payslips' => $employee->payslips()->with('run')->latest('id')->limit(12)->get(),
             'leaveTypes' => LeaveRequest::TYPES,
         ]);
+    }
+
+    /**
+     * Reset the login of an employee who has a platform account and email new
+     * details. Admins can do this for anyone; owners and managers only for
+     * people who currently work on their properties.
+     */
+    public function resendCredentials(Request $request, Employee $employee): RedirectResponse
+    {
+        $actor = $request->user();
+        $this->access->authorizeEmployee($actor, $employee);
+        $account = $employee->user;
+
+        if (! $account) {
+            return back()->with('error', "{$employee->full_name} has no login account.");
+        }
+        if ($actor->is($account)) {
+            return back()->with('error', 'Change your own password from your profile.');
+        }
+        abort_unless(
+            $actor->isAdmin()
+                || (array_key_exists($account->role, Employee::LINKABLE_ROLES) && $this->access->linkableAccounts($actor)->has($account->id)),
+            403,
+            'You can only reset the login of staff who work on your properties.'
+        );
+
+        ['emailed' => $emailed] = CredentialReset::resetAndSend($account, $employee->full_name, showOnEmailFailure: true);
+
+        return $emailed
+            ? back()->with('success', "New login details were emailed to {$account->email}.")
+            : back()->with('error', 'The password was reset, but the email could not be sent. '
+                . 'Share the login details below with the employee directly.');
     }
 
     public function edit(Request $request, Employee $employee): View

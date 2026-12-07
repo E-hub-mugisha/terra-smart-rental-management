@@ -76,16 +76,20 @@ class TerraAlert extends Notification implements ShouldQueue
 
     public function toMail(object $notifiable): MailMessage
     {
+        // Write the email in the recipient's language (English or Kinyarwanda).
+        $t = new \App\Support\Translation\Translator($notifiable->locale ?? 'en');
+
         $mail = (new MailMessage)
-            ->subject($this->title . ' | ' . config('app.name'))
-            ->greeting('Hello' . (! empty($notifiable->name) ? ' ' . $notifiable->name : '') . ',')
-            ->line($this->message);
+            ->subject($t->text($this->title) . ' | ' . config('app.name'))
+            ->greeting($t->text('Hello') . (! empty($notifiable->name) ? ' ' . $notifiable->name : '') . ',')
+            ->line($t->text($this->message))
+            ->salutation($t->text('Regards') . ",\n" . config('app.name'));
 
         if ($this->url) {
-            $mail->action($this->options['action'] ?? 'Open in Terra', $this->url);
+            $mail->action($t->text($this->options['action'] ?? 'Open in Terra'), $this->url);
         }
 
-        return $mail->line('You can change which emails you receive from the Notifications page in your Terra account.');
+        return $mail->line($t->text('You can change which emails you receive from the Notifications page in your Terra account.'));
     }
 
     public function toSms(object $notifiable): string
@@ -111,6 +115,13 @@ class TerraAlert extends Notification implements ShouldQueue
             'subscription' => 'bi-patch-check',
             'registration' => 'bi-person-plus',
             'call' => 'bi-camera-video',
+            'account' => 'bi-shield-lock',
+            'property' => 'bi-buildings',
+            'assignment' => 'bi-person-badge',
+            'provider' => 'bi-tools',
+            'hr' => 'bi-calendar2-check',
+            'payroll' => 'bi-wallet2',
+            'commission' => 'bi-percent',
         ][$category] ?? 'bi-bell';
     }
 }

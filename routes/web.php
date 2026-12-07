@@ -191,6 +191,10 @@ Route::middleware('auth')->group(function () {
             Route::delete('/users/{user}', [UserController::class, 'destroy'])
                 ->name('users.destroy');
 
+            Route::post('/users/{user}/resend-credentials', [UserController::class, 'resendCredentials'])
+                ->middleware('throttle:10,1')
+                ->name('users.resend-credentials');
+
             Route::patch('/users/{user}/role', [
                 UserController::class,
                 'updateRole',
@@ -477,6 +481,9 @@ Route::middleware(['auth'])
         )->whereNumber('property')->name('properties.managers.assign');
 
         Route::resource('tenants', App\Http\Controllers\PropertyManager\TenantController::class);
+        Route::post('/tenants/{tenant}/resend-credentials', [App\Http\Controllers\PropertyManager\TenantController::class, 'resendCredentials'])
+            ->middleware('throttle:10,1')
+            ->name('tenants.resend-credentials');
 
         Route::get('/applications', [App\Http\Controllers\PropertyManager\TenantApplicationController::class, 'index'])
             ->name('applications.index');
@@ -613,6 +620,7 @@ Route::middleware('auth')->group(function () {
         ->name('notifications.')
         ->group(function () {
             Route::get('/', 'index')->name('index');
+            Route::get('/feed', 'feed')->middleware('throttle:120,1')->name('feed');
             Route::post('/read-all', 'readAll')->name('read-all');
             Route::put('/preferences', 'updatePreferences')->name('preferences');
             Route::get('/{id}/open', 'open')->name('open');
@@ -698,11 +706,15 @@ Route::middleware('auth')->group(function () {
     Route::put('/service-providers/{serviceProvider}', [App\Http\Controllers\ServiceProviderController::class, 'update'])->name('service-providers.update');
     Route::post('/service-providers/{serviceProvider}/verify', [App\Http\Controllers\ServiceProviderController::class, 'verify'])->name('service-providers.verify');
     Route::delete('/service-providers/{serviceProvider}', [App\Http\Controllers\ServiceProviderController::class, 'destroy'])->name('service-providers.destroy');
+    Route::post('/service-providers/{serviceProvider}/resend-credentials', [App\Http\Controllers\ServiceProviderController::class, 'resendCredentials'])
+        ->middleware('throttle:10,1')->name('service-providers.resend-credentials');
 
     // HR: property staff (owners/managers/admins) and Terra's own staff (admins).
     Route::prefix('hr')->name('hr.')->group(function () {
         Route::get('/', [App\Http\Controllers\Hr\DashboardController::class, 'index'])->name('dashboard');
         Route::resource('employees', App\Http\Controllers\Hr\EmployeeController::class);
+        Route::post('/employees/{employee}/resend-credentials', [App\Http\Controllers\Hr\EmployeeController::class, 'resendCredentials'])
+            ->middleware('throttle:10,1')->name('employees.resend-credentials');
 
         Route::get('/attendance', [App\Http\Controllers\Hr\AttendanceController::class, 'index'])->name('attendance.index');
         Route::post('/attendance', [App\Http\Controllers\Hr\AttendanceController::class, 'store'])->name('attendance.store');

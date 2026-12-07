@@ -252,7 +252,7 @@
         .terra-content .form-control, .terra-content .form-select { min-height: 42px; border-color: var(--terra-border); border-radius: 9px; font-size: 14px; }
         .terra-content .form-control:focus, .terra-content .form-select:focus { border-color: #E8A47D; box-shadow: 0 0 0 .2rem rgba(208, 82, 8, .10); }
 
-        .terra-flash { margin-bottom: 18px; }
+        .terra-flash:has(.card) { margin-bottom: 18px; }
         .terra-flash .alert { border-radius: 12px; font-size: 14px; }
 
         .terra-footer { padding: 16px 28px 22px; color: var(--terra-muted); font-size: 12px; }
@@ -861,21 +861,19 @@
                 @if ($notificationsEnabled)
                     <div class="dropdown">
                         <button type="button" class="terra-icon-button" data-bs-toggle="dropdown"
-                                data-bs-popper-config='{"strategy":"fixed"}'
+                                data-bs-popper-config='{"strategy":"fixed"}' id="terraBell"
+                                data-feed-url="{{ route('notifications.feed') }}" data-since="{{ now()->toIso8601String() }}"
                                 aria-expanded="false" aria-label="Notifications">
                             <i class="bi bi-bell"></i>
-                            @if ($notificationCount > 0)
-                                <span class="terra-badge-dot">{{ $notificationCount > 9 ? '9+' : $notificationCount }}</span>
-                            @endif
+                            <span class="terra-badge-dot" id="terraBellBadge" @if ($notificationCount < 1) hidden @endif>{{ $notificationCount > 9 ? '9+' : $notificationCount }}</span>
                         </button>
 
                         <div class="dropdown-menu dropdown-menu-end terra-menu terra-notify-list">
                             <div class="terra-notify-head">
                                 <span>{{ __('Notifications') }}</span>
-                                @if ($notificationCount > 0)
-                                    <span class="badge rounded-pill text-bg-light border">{{ $notificationCount }} new</span>
-                                @endif
+                                <span class="badge rounded-pill text-bg-light border" id="terraBellCount" @if ($notificationCount < 1) hidden @endif>{{ $notificationCount }} new</span>
                             </div>
+                            <div id="terraBellList">
 
                             @forelse ($notifications as $notification)
                                 @php
@@ -893,11 +891,12 @@
                                     </span>
                                 </a>
                             @empty
-                                <div class="terra-notify-empty">
+                                <div class="terra-notify-empty" id="terraBellEmpty">
                                     <i class="bi bi-check2-circle fs-4 d-block mb-2"></i>
                                     {{ __('You are all caught up.') }}
                                 </div>
                             @endforelse
+                            </div>
 
                             @if (\Illuminate\Support\Facades\Route::has('notifications.index'))
                                 <div class="d-flex justify-content-between align-items-center px-3 py-2 border-top small">
@@ -998,49 +997,30 @@
 
         <div class="terra-content" id="terra-main-content" tabindex="-1">
 
+            @php
+                // Action feedback is shown as toasts (bottom of this layout).
+                $flashToasts = [];
+                foreach (['success' => 'success', 'status' => 'info', 'warning' => 'warning', 'error' => 'danger'] as $key => $tone) {
+                    if (is_string(session($key)) && session($key) !== '') {
+                        $flashToasts[] = ['tone' => $tone, 'message' => session($key)];
+                    }
+                }
+                if ($errors->any()) {
+                    $flashToasts[] = ['tone' => 'danger', 'title' => 'Please check the form', 'message' => $errors->first(),
+                        'more' => $errors->count() > 1 ? ($errors->count() - 1) . ' more ' . \Illuminate\Support\Str::plural('issue', $errors->count() - 1) . ' highlighted below.' : null];
+                }
+            @endphp
             <div class="terra-flash">
-                @if (session('success'))
-                    <div class="alert alert-success alert-dismissible fade show border-0 shadow-sm" role="alert" data-autodismiss="6000">
-                        <i class="bi bi-check-circle me-2"></i>{{ session('success') }}
-                        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-                    </div>
-                @endif
-
-                @if (session('error'))
-                    <div class="alert alert-danger alert-dismissible fade show border-0 shadow-sm" role="alert">
-                        <i class="bi bi-exclamation-circle me-2"></i>{{ session('error') }}
-                        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-                    </div>
-                @endif
-
                 @include('partials.issued-credentials')
 
-                @if (session('warning'))
-                    <div class="alert alert-warning alert-dismissible fade show border-0 shadow-sm" role="alert">
-                        <i class="bi bi-exclamation-triangle me-2"></i>{{ session('warning') }}
-                        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-                    </div>
-                @endif
-
-                @if (session('status'))
-                    <div class="alert alert-info alert-dismissible fade show border-0 shadow-sm" role="alert" data-autodismiss="6000">
-                        <i class="bi bi-info-circle me-2"></i>{{ session('status') }}
-                        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-                    </div>
-                @endif
-
-                @if ($errors->any())
-                    <div class="alert alert-danger alert-dismissible fade show border-0 shadow-sm" role="alert">
-                        <div class="fw-bold mb-1"><i class="bi bi-exclamation-circle me-2"></i>Please correct the following errors:</div>
-                        <ul class="mb-0 ps-4">
-                            @foreach ($errors->all() as $error)
-                                <li>{{ $error }}</li>
-                            @endforeach
-                        </ul>
-                        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-                    </div>
-                @endif
+                {{-- Without JavaScript the messages still show as plain alerts. --}}
+                <noscript>
+                    @foreach ($flashToasts as $toast)
+                        <div class="alert alert-{{ $toast['tone'] }} border-0 shadow-sm" role="alert">{{ $toast['message'] }}</div>
+                    @endforeach
+                </noscript>
             </div>
+            <script type="application/json" id="terraFlashData" data-translate>@json($flashToasts)</script>
 
             @yield('content')
         </div>
@@ -1111,14 +1091,6 @@
     /* ---------- Tooltips ---------- */
     document.querySelectorAll('[data-bs-toggle="tooltip"]').forEach((el) => new bootstrap.Tooltip(el));
 
-    /* ---------- Auto-dismiss success messages ---------- */
-    document.querySelectorAll('[data-autodismiss]').forEach((el) => {
-        setTimeout(() => {
-            if (!document.body.contains(el)) return;
-            bootstrap.Alert.getOrCreateInstance(el).close();
-        }, parseInt(el.dataset.autodismiss, 10) || 6000);
-    });
-
     /* ---------- Back to top ---------- */
     const toTop = document.getElementById('terraToTop');
     window.addEventListener('scroll', () => {
@@ -1159,7 +1131,7 @@
             setTimeout(() => {
                 btn.disabled = true;
                 btn.dataset.originalHtml = btn.innerHTML;
-                btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>Please wait...';
+                btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>' + @json(__('Please wait...'));
             }, 0);
         }
     });
@@ -1173,7 +1145,8 @@
     });
 
     /* ---------- Command palette ---------- */
-    const items = @json($paletteItems);
+    @php $paletteTranslator = new \App\Support\Translation\Translator(app()->getLocale()); @endphp
+    const items = @json(array_map(fn ($i) => ['label' => $paletteTranslator->text($i['label']), 'group' => $paletteTranslator->text($i['group'])] + $i, $paletteItems));
     const palette = document.getElementById('terraPalette');
     const input = document.getElementById('terraPaletteInput');
     const list = document.getElementById('terraPaletteList');
@@ -1184,7 +1157,7 @@
 
     const render = () => {
         if (!results.length) {
-            list.innerHTML = '<div class="terra-palette-empty"><i class="bi bi-search fs-4 d-block mb-2"></i>No matching pages or actions.</div>';
+            list.innerHTML = '<div class="terra-palette-empty"><i class="bi bi-search fs-4 d-block mb-2"></i>' + @json(__('No matching pages or actions.')) + '</div>';
             return;
         }
         let html = '';
@@ -1250,6 +1223,8 @@
 })();
 </script>
 
+<div class="terra-toasts" id="terraToasts" aria-live="polite" aria-atomic="false"></div>
+@include('partials.toasts')
 @include('partials.intl-phone')
 @stack('scripts')
 

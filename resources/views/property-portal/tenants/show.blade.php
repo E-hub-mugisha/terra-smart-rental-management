@@ -47,12 +47,6 @@
         </div>
     </div>
 
-    @if(session('success'))
-    <div class="alert alert-success alert-dismissible fade show">
-        {{ session('success') }}
-        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-    </div>
-    @endif
 
     @if(session('generated_password'))
     <div class="alert alert-warning">
@@ -72,28 +66,6 @@
     </div>
     @endif
 
-    @if(session('generated_password'))
-    <div class="alert alert-warning border-0 shadow-sm">
-        <h6 class="fw-bold mb-2">
-            Temporary Tenant Login Credentials
-        </h6>
-
-        <p class="mb-1">
-            <strong>Email:</strong>
-            {{ session('generated_email') }}
-        </p>
-
-        <p class="mb-3">
-            <strong>Password:</strong>
-            <code>{{ session('generated_password') }}</code>
-        </p>
-
-        <div class="small text-muted">
-            Share these credentials securely with the tenant.
-            This password will only be available during this redirect.
-        </div>
-    </div>
-    @endif
 
     <div class="row g-3 mb-4">
         <div class="col-sm-6 col-xl-3">
@@ -189,6 +161,14 @@
                         </div>
                         <span class="badge text-bg-success">Linked</span>
                     </div>
+
+                    <form method="POST" action="{{ route('property-manager.tenants.resend-credentials', $tenant) }}" class="mt-3 mb-0"
+                          onsubmit="return confirm('Reset the password of this tenant and email new login details to {{ $tenant->user->email }}? Their current password will stop working.');">
+                        @csrf
+                        <button type="submit" class="btn btn-sm btn-outline-secondary">
+                            <i class="bi bi-key me-1"></i> Reset &amp; resend credentials
+                        </button>
+                    </form>
                     @else
                     <p class="text-muted mb-0">
                         This tenant does not currently have a linked login account.
